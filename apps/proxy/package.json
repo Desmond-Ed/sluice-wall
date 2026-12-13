@@ -1,0 +1,25 @@
+{
+  "name": "@sluicewall/proxy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "build": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:redteam": "vitest run --config vitest.redteam.config.ts"
+  },
+  "dependencies": {
+    "@sluicewall/core": "workspace:*",
+    "hono": "^5.0.2"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
+  }
+}
