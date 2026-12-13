@@ -1,11 +1,39 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SluiceWall — MCP Firewall Command Center</title>
+    <title>SluiceWall — MCP Agent Firewall &amp; HITL Audit Command Center</title>
+    <meta
+      name="description"
+      content="Open-source Model Context Protocol (MCP) agent firewall and human-in-the-loop audit command center running on Cloudflare Workers. Blocks header smuggling, tool rug-pulls, DLP secret exfiltration, and prompt injection."
+    />
+    <meta name="theme-color" content="#020617" />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:title"
+      content="SluiceWall — MCP Agent Firewall &amp; HITL Audit Command Center"
+    />
+    <meta
+      property="og:description"
+      content="Deterministic edge MCP firewall with interactive RT-01..RT-05 attack simulator, SHA-256 tool pinning, digest-bound HITL approval queue, and hash-chained audit ledger."
+    />
+    <meta
+      property="og:url"
+      content="https://sluicewall-proxy.sluicewall.workers.dev"
+    />
+    <meta name="twitter:card" content="summary" />
+    <meta
+      name="twitter:title"
+      content="SluiceWall — MCP Agent Firewall Command Center"
+    />
+    <meta
+      name="twitter:description"
+      content="Interactive MCP agent firewall console: run RT-01..RT-05 security probes, inspect SHA-256 tool pins, and verify the tamper-evident audit chain."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
-  <body class="bg-slate-950 text-slate-100 antialiased">
+  <body class="bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-100">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
