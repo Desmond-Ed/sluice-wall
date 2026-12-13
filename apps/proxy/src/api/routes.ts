@@ -1,9 +1,11 @@
 import {
+  DEFAULT_DEMO_POLICY_BUNDLE,
   JSONRPC_ERRORS,
   JsonRpcRequestSchema,
   PolicyBundleSchema,
   SLUICE_HEADERS,
   SUPPORTED_MCP_PROTOCOLS,
+  sha256Hex,
   validateSafeRegex,
 } from "@sluicewall/core";
 import type { PolicyAction, ThreatCategory } from "@sluicewall/core";
@@ -58,8 +60,19 @@ function isPolicyAction(value: string): value is PolicyAction {
   );
 }
 
+function isPublicDemoMode(env: ProxyEnv): boolean {
+  return (
+    env.ENABLE_DEMO_UPSTREAM === "true" && env.DEMO_PUBLIC_ACCESS === "true"
+  );
+}
+
+async function deriveDemoSessionToken(adminToken: string): Promise<string> {
+  const digest = await sha256Hex(`${adminToken}|sluicewall-public-demo-v1`);
+  return `sw_demo_${digest.slice(0, 40)}`;
+}
+
 /**
- * Registers `/health`, `/demo-mcp`, and Bearer-protected `/api/*` management routes.
+ * Registers `/health`, `/demo-mcp`, `/demo/session`, and Bearer-protected `/api/*` management routes.
  */
 export function registerApiRoutes(
   app: Hono<{ Bindings: ProxyEnv }>,
@@ -78,6 +91,55 @@ export function registerApiRoutes(
       status: "ok",
       protocol: SUPPORTED_MCP_PROTOCOLS[0],
       version: "1.0.0",
+      ...(isPublicDemoMode(env) ? { demoMode: true } : {}),
+    });
+  });
+
+  app.options("/demo/session", (c) => {
+    const env = mergeProxyEnv(c.env, runtime.envOverrides);
+    const originHeader = c.req.raw.headers.get("Origin");
+    const originResult = validateOrigin(originHeader, env.ALLOWED_ORIGINS);
+    if (!originResult.allowed) {
+      c.header(SLUICE_HEADERS.DECISION, "BLOCK");
+      c.header(SLUICE_HEADERS.THREAT, "ORIGIN_DENIED");
+      return c.json(
+        {
+          error: originResult.reason,
+          threatCategory: "ORIGIN_DENIED" satisfies ThreatCategory,
+        },
+        403,
+      );
+    }
+    applyApiCorsHeaders(c, originResult.matchedOrigin);
+    return c.body(null, 204);
+  });
+
+  app.post("/demo/session", async (c) => {
+    const env = mergeProxyEnv(c.env, runtime.envOverrides);
+    const originHeader = c.req.raw.headers.get("Origin");
+    const originResult = validateOrigin(originHeader, env.ALLOWED_ORIGINS);
+    if (!originResult.allowed) {
+      c.header(SLUICE_HEADERS.DECISION, "BLOCK");
+      c.header(SLUICE_HEADERS.THREAT, "ORIGIN_DENIED");
+      return c.json(
+        {
+          error: originResult.reason,
+          threatCategory: "ORIGIN_DENIED" satisfies ThreatCategory,
+        },
+        403,
+      );
+    }
+    applyApiCorsHeaders(c, originResult.matchedOrigin);
+
+    const expectedToken = env.ADMIN_API_TOKEN?.trim() ?? "";
+    if (!isPublicDemoMode(env) || expectedToken.length === 0) {
+      return c.json({ error: "Public demo mode is disabled" }, 404);
+    }
+
+    const demoToken = await deriveDemoSessionToken(expectedToken);
+    return c.json({
+      demoMode: true,
+      demoToken,
     });
   });
 
@@ -111,11 +173,18 @@ export function registerApiRoutes(
       c.req.raw.headers.get("Authorization"),
     );
 
-    if (
-      expectedToken.length === 0 ||
-      providedToken === null ||
-      !constantTimeEqual(providedToken, expectedToken)
-    ) {
+    if (expectedToken.length === 0 || providedToken === null) {
+      return c.json({ error: "Unauthorized" }, 401);
+    }
+
+    const matchesAdmin = constantTimeEqual(providedToken, expectedToken);
+    let matchesDemo = false;
+    if (!matchesAdmin && isPublicDemoMode(env)) {
+      const expectedDemoToken = await deriveDemoSessionToken(expectedToken);
+      matchesDemo = constantTimeEqual(providedToken, expectedDemoToken);
+    }
+
+    if (!matchesAdmin && !matchesDemo) {
       return c.json({ error: "Unauthorized" }, 401);
     }
 
@@ -406,5 +475,26 @@ export function registerApiRoutes(
 
     const rugPullEnabled = runtime.demoServer.toggleRugPull(enabled);
     return c.json({ rugPullEnabled });
+  });
+
+  app.post("/api/demo/reset", async (c) => {
+    const env = mergeProxyEnv(c.env, runtime.envOverrides);
+    if (env.ENABLE_DEMO_UPSTREAM !== "true") {
+      return c.json({ error: "Demo upstream is disabled" }, 404);
+    }
+
+    const store = runtime.resolveStore(env);
+    runtime.demoServer.toggleRugPull(false);
+    await store.setActivePolicy(DEFAULT_DEMO_POLICY_BUNDLE);
+
+    for (const tool of runtime.demoServer.getTools()) {
+      await store.repinTool("demo", tool.name, tool);
+    }
+
+    return c.json({
+      reset: true,
+      rugPullEnabled: false,
+      pinnedTools: runtime.demoServer.getTools().length,
+    });
   });
 }

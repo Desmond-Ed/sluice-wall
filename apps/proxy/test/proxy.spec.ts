@@ -943,4 +943,81 @@ describe("@sluicewall/proxy Milestone 1 & 2 Worker", () => {
     await kv.set("sw:hold:expired", "val", 0);
     expect(await kv.get("sw:hold:expired")).toBeNull();
   });
+
+  it("gates POST /demo/session behind DEMO_PUBLIC_ACCESS + Origin and derives non-reversible demo token", async () => {
+    const rt = createProxyRuntime();
+
+    // Disabled by default (DEMO_PUBLIC_ACCESS = "false")
+    const disabledRes = await rt.app.fetch(
+      new Request("https://proxy.test/demo/session", { method: "POST" }),
+      env,
+    );
+    expect(disabledRes.status).toBe(404);
+
+    const demoEnv = { ...env, DEMO_PUBLIC_ACCESS: "true" };
+
+    // Disallowed Origin rejected with 403
+    const evilOriginRes = await rt.app.fetch(
+      new Request("https://proxy.test/demo/session", {
+        method: "POST",
+        headers: { Origin: "https://evil.example" },
+      }),
+      demoEnv,
+    );
+    expect(evilOriginRes.status).toBe(403);
+    expect(evilOriginRes.headers.get(SLUICE_HEADERS.THREAT)).toBe("ORIGIN_DENIED");
+
+    // Health advertises demoMode: true when enabled
+    const healthRes = await rt.app.fetch(
+      new Request("https://proxy.test/health"),
+      demoEnv,
+    );
+    await expect(healthRes.json()).resolves.toEqual({
+      status: "ok",
+      protocol: "2026-07-28",
+      version: "1.0.0",
+      demoMode: true,
+    });
+
+    // Allowed Origin receives derived sw_demo_ token (not ADMIN_API_TOKEN)
+    const sessionRes = await rt.app.fetch(
+      new Request("https://proxy.test/demo/session", {
+        method: "POST",
+        headers: { Origin: "http://localhost:5173" },
+      }),
+      demoEnv,
+    );
+    expect(sessionRes.status).toBe(200);
+    const sessionBody = (await sessionRes.json()) as {
+      demoMode: boolean;
+      demoToken: string;
+    };
+    expect(sessionBody.demoMode).toBe(true);
+    expect(sessionBody.demoToken.startsWith("sw_demo_")).toBe(true);
+    expect(sessionBody.demoToken).not.toBe(env.ADMIN_API_TOKEN);
+
+    // Derived token authenticates /api/demo/reset and /api/tools when DEMO_PUBLIC_ACCESS="true"
+    const resetRes = await rt.app.fetch(
+      new Request("https://proxy.test/api/demo/reset", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${sessionBody.demoToken}` },
+      }),
+      demoEnv,
+    );
+    expect(resetRes.status).toBe(200);
+    await expect(resetRes.json()).resolves.toEqual({
+      reset: true,
+      rugPullEnabled: false,
+      pinnedTools: 4,
+    });
+
+    // Derived token is immediately rejected if DEMO_PUBLIC_ACCESS is turned off
+    const revokedRes = await rt.app.fetch(
+      new Request("https://proxy.test/api/tools", {
+        headers: { Authorization: `Bearer ${sessionBody.demoToken}` },
+      }),
+      { ...env, DEMO_PUBLIC_ACCESS: "false" },
+    );
+    expect(revokedRes.status).toBe(401);
+  });
 });

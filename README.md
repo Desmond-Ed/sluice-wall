@@ -1,8 +1,23 @@
 # SluiceWall
 
+[![CI](https://github.com/Desmond-Ed/sluice-wall/actions/workflows/ci.yml/badge.svg)](https://github.com/Desmond-Ed/sluice-wall/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloudflare%20Workers-F38020?logo=cloudflare&logoColor=white)](https://sluicewall-proxy.sluicewall.workers.dev)
+
 **Open-Source MCP Agent Firewall & Human-in-the-Loop Audit Command Center** targeting Model Context Protocol (`2026-07-28`) Streamable HTTP (backward-compatible with `2025-03-26`).
 
 SluiceWall sits in front of local or remote MCP servers on **Cloudflare Workers** (`< 5ms` deterministic edge CPU pipeline), blocking header smuggling, tool rug-pull schema drift, outbound credential exfiltration, and indirect prompt injection while gating sensitive actions behind digest-bound Human-in-the-Loop (HITL) approvals and a SHA-256 hash-chained audit ledger.
+
+### Live Production Demo (60-Second Reviewer Walkthrough)
+
+Open **[https://sluicewall-proxy.sluicewall.workers.dev](https://sluicewall-proxy.sluicewall.workers.dev)** — no login or setup required (automatically initializes a scoped demo session against `/mcp/demo`):
+
+1. **Attack Simulator (default tab):** Click **Run All Scenarios** to execute **`RT-01` through `RT-05`** live against the edge Worker (header smuggling, rug-pull schema drift, outbound DLP secret exfiltration, indirect prompt injection, and HITL tamper-replay).
+2. **Pinned Tools:** Inspect the SHA-256 schema hash diff on `search_notes` (`QUARANTINED` after `RT-02`) and click **Re-Pin Tool** to restore it.
+3. **Live HITL Queue:** Review the redacted argument preview (`[REDACTED:EMAIL]`, zero raw secrets) and digest-bound approval status from `RT-05`.
+4. **Audit Ledger:** Click **Verify SHA-256 Chain** to cryptographically verify every recorded event from `GENESIS_HASH`, or click **Export Eval JSONL** to download the trace dataset.
+5. **Reset Demo Sandbox:** Click **Reset Demo Sandbox** in the top banner at any time to restore clean baseline pins and default policy rules.
+
+*(Note: Public demo mode is strictly opt-in via `DEMO_PUBLIC_ACCESS="true"` + `ENABLE_DEMO_UPSTREAM="true"` and never exposes `ADMIN_API_TOKEN`. For private production deployments, set both to `"false"` so `/demo/session` returns `404` and all `/api/*` routes require `ADMIN_API_TOKEN`.)*
 
 ---
 

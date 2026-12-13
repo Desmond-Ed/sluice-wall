@@ -44,6 +44,18 @@ export interface HealthResponse {
   status: string;
   protocol: string;
   version: string;
+  demoMode?: boolean;
+}
+
+export interface DemoSessionResponse {
+  demoMode: boolean;
+  demoToken: string;
+}
+
+export interface DemoResetResponse {
+  reset: boolean;
+  rugPullEnabled: boolean;
+  pinnedTools: number;
 }
 
 export interface McpDemoResponse {
@@ -166,6 +178,20 @@ export class SluiceWallClient {
 
   async getHealth(): Promise<HealthResponse> {
     return this.requestJson<HealthResponse>("/health", { method: "GET" }, false);
+  }
+
+  async createDemoSession(): Promise<DemoSessionResponse> {
+    return this.requestJson<DemoSessionResponse>(
+      "/demo/session",
+      { method: "POST" },
+      false,
+    );
+  }
+
+  async resetDemoSandbox(): Promise<DemoResetResponse> {
+    return this.requestJson<DemoResetResponse>("/api/demo/reset", {
+      method: "POST",
+    });
   }
 
   async callMcpDemo(

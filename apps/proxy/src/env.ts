@@ -10,4 +10,5 @@ export interface ProxyEnv {
   ALLOWED_ORIGINS: string;
   DEFAULT_HOLD_TTL_SECONDS: string;
   ENABLE_DEMO_UPSTREAM: string;
+  DEMO_PUBLIC_ACCESS?: string;
 }

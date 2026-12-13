@@ -5,7 +5,7 @@ compatibility_date = "2026-12-13"
 [assets]
 directory = "../dashboard/dist"
 not_found_handling = "single-page-application"
-run_worker_first = ["/health", "/mcp/*", "/api/*", "/demo-mcp"]
+run_worker_first = ["/health", "/mcp/*", "/api/*", "/demo-mcp", "/demo/*"]
 
 [observability]
 enabled = true
@@ -20,6 +20,7 @@ ENVIRONMENT = "development"
 ALLOWED_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 DEFAULT_HOLD_TTL_SECONDS = "300"
 ENABLE_DEMO_UPSTREAM = "true"
+DEMO_PUBLIC_ACCESS = "false"
 
 [env.production]
 name = "sluicewall-proxy"
@@ -27,7 +28,7 @@ name = "sluicewall-proxy"
 [env.production.assets]
 directory = "../dashboard/dist"
 not_found_handling = "single-page-application"
-run_worker_first = ["/health", "/mcp/*", "/api/*", "/demo-mcp"]
+run_worker_first = ["/health", "/mcp/*", "/api/*", "/demo-mcp", "/demo/*"]
 
 [env.production.observability]
 enabled = true
@@ -42,3 +43,4 @@ ENVIRONMENT = "production"
 ALLOWED_ORIGINS = "https://sluicewall-proxy.sluicewall.workers.dev"
 DEFAULT_HOLD_TTL_SECONDS = "300"
 ENABLE_DEMO_UPSTREAM = "true"
+DEMO_PUBLIC_ACCESS = "true"
