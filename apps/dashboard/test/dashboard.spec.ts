@@ -13,6 +13,7 @@ import {
   resolveDefaultProxyUrl,
 } from "../src/api/client.js";
 import { validatePolicyJson } from "../src/policy/validate.js";
+import { formatApiError } from "../src/components/ui.js";
 import {
   ATTACK_SCENARIOS,
   buildSyntheticDlpSecrets,
@@ -261,5 +262,27 @@ describe("@sluicewall/dashboard Command Center", () => {
       }),
     );
     expect(safeRegex.valid).toBe(true);
+  });
+
+  it("formats API errors into plain-language guidance without hiding technical detail", () => {
+    const authErr = formatApiError(
+      new SluiceWallApiError(401, "Unauthorized"),
+      "Fallback",
+    );
+    expect(authErr.title).toContain("Authentication");
+    expect(authErr.technical).toContain("HTTP 401");
+
+    const failClosedErr = formatApiError(
+      new SluiceWallApiError(500, "Request failed with HTTP 500"),
+      "Fallback",
+    );
+    expect(failClosedErr.title).toContain("fail-closed");
+    expect(failClosedErr.technical).toContain("HTTP 500");
+
+    const networkErr = formatApiError(
+      new Error("Failed to fetch"),
+      "Fallback",
+    );
+    expect(networkErr.title).toContain("Unable to reach");
   });
 });
