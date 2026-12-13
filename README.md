@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/Desmond-Ed/sluice-wall/actions/workflows/ci.yml/badge.svg)](https://github.com/Desmond-Ed/sluice-wall/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloudflare%20Workers-F38020?logo=cloudflare&logoColor=white)](https://sluicewall-proxy.sluicewall.workers.dev)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Open-Source MCP Agent Firewall & Human-in-the-Loop Audit Command Center** targeting Model Context Protocol (`2026-07-28`) Streamable HTTP (backward-compatible with `2025-03-26`).
 
@@ -160,7 +161,7 @@ SluiceWall is designed to operate within free tiers across all four services:
 2. **Upstash Redis Free:**
    - Create a Redis database and copy `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
 3. **Cloudflare Workers (`apps/proxy`):**
-   - Set production `ALLOWED_ORIGINS` (exact comma-separated origins, e.g. `https://your-dashboard.pages.dev`) and `ENABLE_DEMO_UPSTREAM` in `apps/proxy/wrangler.toml`.
+   - Set production `ALLOWED_ORIGINS` (exact comma-separated origins, e.g. `https://<your-dashboard>.pages.dev`) and `ENABLE_DEMO_UPSTREAM` in `apps/proxy/wrangler.toml`.
    - Configure secrets:
      ```bash
      cd apps/proxy
