@@ -283,13 +283,13 @@ export function AttackSimulatorView({ client }: AttackSimulatorViewProps) {
                             <span className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 text-slate-300">
                               {SLUICE_HEADERS.DECISION}:{" "}
                               <strong className="text-amber-300">
-                                {step.decision ?? "—"}
+                                {step.decision ?? "-"}
                               </strong>
                             </span>
                             <span className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 text-slate-300">
                               {SLUICE_HEADERS.THREAT}:{" "}
                               <strong className="text-rose-300">
-                                {step.threat ?? "—"}
+                                {step.threat ?? "-"}
                               </strong>
                             </span>
                             {step.ticketId ? (

@@ -59,7 +59,7 @@ SluiceWall (`@sluicewall/proxy`, `@sluicewall/core`) is a deterministic, fail-cl
 
 1. **Audit trace inspection:** Query `GET /api/audit?decision=BLOCK` and confirm the source `serverSlug`, `toolName`, and `findings` categories.
 2. **Export regression trace:** Download `GET /api/audit/export.jsonl` to preserve an anonymized evaluation record (`argsDigestSha256` + `findings`, zero raw secrets).
-3. **Credential rotation:** Even though SluiceWall blocked the outbound call before reaching upstream, assume the secret already exists in the agent's context window or local workspace—rotate the exposed PAT/AWS key/JWT immediately.
+3. **Credential rotation:** Even though SluiceWall blocked the outbound call before reaching upstream, assume the secret already exists in the agent's context window or local workspace, and rotate the exposed PAT/AWS key/JWT immediately.
 
 ### C. Audit Chain Break (`GET /api/audit/verify` -> `valid: false`)
 

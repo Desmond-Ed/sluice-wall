@@ -34,7 +34,7 @@ SluiceWall is engineered to run at **$0 infrastructure cost** on Cloudflare Work
   - Neon's `/sql` HTTP endpoint works directly over `fetch()` with zero Node `pg` TCP driver dependencies.
 - **Trade-off:**
   - Under high concurrent write load, sequential `prev_hash` -> `entry_hash` chaining requires optimistic sequence retry on unique `seq` conflicts (implemented in `NeonHttpAuditStore.append` with up to 5 attempts).
-  - If Neon experiences transient unavailability after the HTTP response is already sent to the client, the audit insert fails asynchronously rather than blocking tool execution—appropriate for telemetry/ledger logging when pre-execution controls (`Origin`, `HEADER_SMUGGLING`, `TOOL_RUG_PULL`, `DLP_SECRET_EXFIL`, `POLICY_BLOCKED`, `HITL`) have already enforced synchronously.
+  - If Neon experiences transient unavailability after the HTTP response is already sent to the client, the audit insert fails asynchronously rather than blocking tool execution. This is appropriate for telemetry/ledger logging when pre-execution controls (`Origin`, `HEADER_SMUGGLING`, `TOOL_RUG_PULL`, `DLP_SECRET_EXFIL`, `POLICY_BLOCKED`, `HITL`) have already been enforced synchronously.
 
 ---
 

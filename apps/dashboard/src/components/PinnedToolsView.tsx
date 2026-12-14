@@ -99,7 +99,7 @@ export function PinnedToolsView({
       });
       await fetchTools();
       setStatusMessage(
-        `Scanned /mcp/demo tools/list (HTTP ${res.status}, decision: ${res.headers.decision ?? "—"})`,
+        `Scanned /mcp/demo tools/list (HTTP ${res.status}, decision: ${res.headers.decision ?? "-"})`,
       );
     } catch (err) {
       setError(formatApiError(err, "Failed to scan demo tools"));

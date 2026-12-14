@@ -405,7 +405,7 @@ export function AuditLedgerView({
                         </span>
                       </td>
                       <td className="px-3 py-2.5 font-mono text-[11px] text-rose-200">
-                        {evt.threatCategory ?? "—"}
+                        {evt.threatCategory ?? "-"}
                       </td>
                       <td className="px-3 py-2.5 font-mono text-[11px] text-slate-300">
                         <span>{shortHash(evt.prevHash)}</span>{" "}

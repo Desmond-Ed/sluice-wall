@@ -460,7 +460,7 @@ export function HitlQueueView({
                       htmlFor={replayTextareaId}
                       className="block text-[11px] font-medium text-slate-200"
                     >
-                      Optional Replay Helper — Exact JSON Arguments for{" "}
+                      Optional Replay Helper: Exact JSON Arguments for{" "}
                       <code className="font-mono text-emerald-300">
                         {ticket.toolName}
                       </code>
@@ -509,7 +509,7 @@ export function HitlQueueView({
                           <span className="text-slate-300">
                             {SLUICE_HEADERS.DECISION}:{" "}
                             <strong className="text-emerald-300">
-                              {replayResult.headers.decision ?? "—"}
+                              {replayResult.headers.decision ?? "-"}
                             </strong>
                           </span>
                           {replayResult.headers.threat ? (

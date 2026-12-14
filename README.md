@@ -10,7 +10,7 @@ SluiceWall sits in front of local or remote MCP servers on **Cloudflare Workers*
 
 ### Live Production Demo (60-Second Reviewer Walkthrough)
 
-Open **[https://sluicewall-proxy.sluicewall.workers.dev](https://sluicewall-proxy.sluicewall.workers.dev)** — no login or setup required (automatically initializes a scoped demo session against `/mcp/demo`):
+Open **[https://sluicewall-proxy.sluicewall.workers.dev](https://sluicewall-proxy.sluicewall.workers.dev)** (no login or setup required; automatically initializes a scoped demo session against `/mcp/demo`):
 
 1. **Attack Simulator (default tab):** Click **Run All Scenarios** to execute **`RT-01` through `RT-05`** live against the edge Worker (header smuggling, rug-pull schema drift, outbound DLP secret exfiltration, indirect prompt injection, and HITL tamper-replay).
 2. **Pinned Tools:** Inspect the SHA-256 schema hash diff on `search_notes` (`QUARANTINED` after `RT-02`) and click **Re-Pin Tool** to restore it.
@@ -70,7 +70,7 @@ flowchart LR
 | `apps/proxy` | `@sluicewall/proxy` | Cloudflare Workers + Hono MCP firewall, HITL queue, `/api/*` admin APIs, built-in `/demo-mcp` target |
 | `apps/dashboard` | `@sluicewall/dashboard` | React + Vite + Tailwind Command Center UI (Cloudflare Pages) |
 | `packages/cli` | `@sluicewall/cli` | `sluice-wall-bridge` Node stdio-to-Streamable-HTTP bridge for desktop MCP clients |
-| `tests/redteam` | — | Deterministic `RT-01`–`RT-06` adversarial test suite running inside `workerd` |
+| `tests/redteam` | - | Deterministic `RT-01`–`RT-06` adversarial test suite running inside `workerd` |
 
 ---
 

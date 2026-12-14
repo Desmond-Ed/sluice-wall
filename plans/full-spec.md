@@ -1,6 +1,6 @@
-# SluiceWall — Complete Master Specification (v1.0)
+# SluiceWall: Complete Master Specification (v1.0)
 
-**Project:** SluiceWall (`sluice-wall`) — Open-Source MCP Agent Firewall & Human-in-the-Loop Audit Command Center  
+**Project:** SluiceWall (`sluice-wall`) - Open-Source MCP Agent Firewall & Human-in-the-Loop Audit Command Center  
 **Protocol Target:** Model Context Protocol (`2026-07-28`) Streamable HTTP (backward-compatible with `2025-03-26`)  
 **Budget:** $0 / No Credit Card Required (Cloudflare Workers, Cloudflare Pages, Upstash Redis, Neon Free Postgres, GitHub Actions)  
 **Execution Environment:** Google Antigravity on VS Code (Google AI Pro split-quota workflow)
@@ -298,23 +298,23 @@ CREATE INDEX IF NOT EXISTS idx_audit_events_decision ON audit_events (decision, 
 
 ## 9. Copy-Paste Google Antigravity Execution Prompts (4 Milestones)
 
-### Milestone 1 — Scaffold & Core Contracts (`architect` on `pro` / Gemini 4 Neon)
+### Milestone 1: Scaffold & Core Contracts (`architect` on `pro` / Gemini 4 Neon)
 > Read `plans/full-spec.md` Sections 1–5 and scaffold Milestone 1 completely: `pnpm-workspace.yaml`, `tsconfig.base.json`, `packages/core` (frozen Zod schemas, canonical JSON + Web Crypto SHA-256 helpers, unit tests), `apps/proxy` (Cloudflare Workers + Hono stub with `GET /health`, `POST /mcp/:slug` JSON-RPC + `Origin` validation, and `@cloudflare/vitest-plugin`, the modern Vitest 4/5 successor to `@cloudflare/vitest-pool-workers`), `apps/dashboard` Vite React + Tailwind scaffold, and `migrations/0001_init.sql`. Run `pnpm typecheck && pnpm test` and stop once green.
 
-### Milestone 2 — Security Engine & Proxy (`Claude Sonnet 5.5` + `Gemini 4 Hydrogen` in `/swarm` or parallel worktrees)
+### Milestone 2: Security Engine & Proxy (`Claude Sonnet 5.5` + `Gemini 4 Hydrogen` in `/swarm` or parallel worktrees)
 Switch primary model to **Claude Sonnet 5.5** via `/model`, then run:
 > Execute Milestone 2 in parallel using `plans/full-spec.md` Sections 4–6:
 > 1. Delegate to `security-engine` (worktree mode) to implement `packages/core/src/policy/evaluator.ts`, `packages/core/src/scanners/{dlp,injection,rugpull}.ts`, and `packages/core/src/audit/chain.ts` with unit tests including `< 2ms` ReDoS timing assertions on 10KB payloads.
 > 2. Delegate to `proxy-worker` (worktree mode) to implement `apps/proxy/src/mcp/handler.ts`, `apps/proxy/src/hitl/queue.ts` (Upstash Redis + in-memory test adapter + atomic `GETDEL`), `apps/proxy/src/audit/store.ts` (Neon + in-memory test adapter + JSONL export), `apps/proxy/src/api/routes.ts`, and `apps/proxy/src/demo/mock-mcp.ts`.
 > 3. Once both pass `pnpm test`, delegate to `red-team-auditor` to audit `packages/core/src/` and `apps/proxy/src/` for smuggling bypasses, HITL argument-tamper replays, ReDoS flaws, and secret leaks.
 
-### Milestone 3 — Red-Team Suite, CLI Bridge & CI (`qa-redteam` on `flash` / Gemini 4 Hydrogen)
+### Milestone 3: Red-Team Suite, CLI Bridge & CI (`qa-redteam` on `flash` / Gemini 4 Hydrogen)
 > Execute Milestone 3 using `plans/full-spec.md` Sections 7–8:
 > 1. Delegate to `qa-redteam` to implement `tests/redteam/mcp-attacks.spec.ts` covering `RT-01` through `RT-06` deterministically against `apps/proxy`.
 > 2. Implement `packages/cli` (`sluice-wall-bridge` stdio-to-Streamable-HTTP bridge) with unit tests.
 > 3. Create `.github/workflows/ci.yml` (typecheck, unit + red-team suite, Gitleaks), `docs/SECURITY.md`, and `docs/TRADEOFFS.md`. Verify `pnpm typecheck && pnpm test && pnpm test:redteam` all exit `0`.
 
-### Milestone 4 — Command Center UI & Portfolio Polish (`command-ui` on `flash` / Gemini 4 Hydrogen)
+### Milestone 4: Command Center UI & Portfolio Polish (`command-ui` on `flash` / Gemini 4 Hydrogen)
 > Execute Milestone 4 using `plans/full-spec.md` Section 6.2:
 > 1. Delegate to `command-ui` to build `apps/dashboard` (React + Vite + Tailwind + Lucide) with 5 views: Live HITL Approval Queue (polling + Approve/Deny), One-Click Attack Simulator Playground (triggering `RT-01`..`RT-05` live against `/demo-mcp`), Pinned Tool Registry (with diff & re-pin), Declarative Policy Editor, and Tamper-Evident Audit Ledger (with "Verify SHA-256 Chain" and "Export Eval JSONL").
 > 2. Run `pnpm --filter @sluicewall/dashboard build` and verify zero TypeScript or Vite errors.
