@@ -1,20 +1,22 @@
 import { SUPPORTED_MCP_PROTOCOLS } from "@sluicewall/core";
 import {
   Activity,
-  ArrowRight,
+  ChevronDown,
+  ChevronRight,
   ExternalLink,
   Eye,
   EyeOff,
   FileCode2,
   FileText,
+  Layers,
   Lock,
+  Menu,
   RefreshCw,
   RotateCcw,
   Settings2,
-  Shield,
   ShieldAlert,
-  Sparkles,
   Swords,
+  X,
 } from "lucide-react";
 import {
   useCallback,
@@ -68,6 +70,18 @@ const TAB_ICONS: Record<CommandCenterTab["id"], typeof ShieldAlert> = {
   "audit-ledger": FileText,
 };
 
+const SIDEBAR_TAB_ORDER: readonly CommandCenterTab["id"][] = [
+  "attack-sim",
+  "hitl-queue",
+  "pinned-tools",
+  "policy-editor",
+  "audit-ledger",
+];
+
+const SIDEBAR_TABS: readonly CommandCenterTab[] = SIDEBAR_TAB_ORDER.map(
+  (id) => COMMAND_CENTER_TABS.find((tab) => tab.id === id)!,
+);
+
 const PIPELINE_STAGES = [
   { step: "1", label: "Origin & Header Parity" },
   { step: "2", label: "SHA-256 Tool Pin" },
@@ -77,19 +91,9 @@ const PIPELINE_STAGES = [
   { step: "6", label: "Hash-Chained Audit" },
 ] as const;
 
-const DEMO_WALKTHROUGH_STEPS: readonly {
-  step: string;
-  label: string;
-  tabId: CommandCenterTab["id"];
-}[] = [
-  { step: "1", label: "Run Attack Probes (RT-01..RT-05)", tabId: "attack-sim" },
-  { step: "2", label: "Inspect Pinned Tools", tabId: "pinned-tools" },
-  { step: "3", label: "Verify SHA-256 Audit Chain", tabId: "audit-ledger" },
-];
-
 export function App() {
   const [activeTab, setActiveTab] =
-    useState<CommandCenterTab["id"]>("hitl-queue");
+    useState<CommandCenterTab["id"]>("attack-sim");
   const [baseUrl, setBaseUrl] = useState<string>(() =>
     readSessionValue(SESSION_URL_KEY, DEFAULT_PROXY_URL),
   );
@@ -98,14 +102,20 @@ export function App() {
   );
   const [showToken, setShowToken] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showStatusPopover, setShowStatusPopover] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [pipelineExpanded, setPipelineExpanded] = useState(true);
   const [demoAutoConnected, setDemoAutoConnected] = useState(false);
   const [resettingDemo, setResettingDemo] = useState(false);
   const [demoResetNotice, setDemoResetNotice] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
-  const didAutoSelectDemoTab = useRef(false);
-  const tabRefs = useRef<Partial<Record<CommandCenterTab["id"], HTMLButtonElement | null>>>({});
+
+  const tabRefs = useRef<
+    Partial<Record<CommandCenterTab["id"], HTMLButtonElement | null>>
+  >({});
+  const statusPopoverRef = useRef<HTMLDivElement | null>(null);
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
@@ -124,22 +134,16 @@ export function App() {
       setHealth(res);
       setHealthError(null);
 
-      if (res.demoMode) {
-        if (!didAutoSelectDemoTab.current) {
-          didAutoSelectDemoTab.current = true;
-          setActiveTab("attack-sim");
-        }
-        if (adminToken.trim().length === 0) {
-          try {
-            const session = await client.createDemoSession();
-            if (session.demoToken) {
-              setAdminToken(session.demoToken);
-              writeSessionValue(SESSION_TOKEN_KEY, session.demoToken);
-              setDemoAutoConnected(true);
-            }
-          } catch {
-            // Leave manual token entry available if demo session fails.
+      if (res.demoMode && adminToken.trim().length === 0) {
+        try {
+          const session = await client.createDemoSession();
+          if (session.demoToken) {
+            setAdminToken(session.demoToken);
+            writeSessionValue(SESSION_TOKEN_KEY, session.demoToken);
+            setDemoAutoConnected(true);
           }
+        } catch {
+          // Leave manual token entry available if demo session fails.
         }
       }
     } catch (err) {
@@ -157,6 +161,44 @@ export function App() {
     void checkHealth();
   }, [checkHealth]);
 
+  useEffect(() => {
+    if (!showStatusPopover) {
+      return;
+    }
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        statusPopoverRef.current &&
+        !statusPopoverRef.current.contains(event.target as Node)
+      ) {
+        setShowStatusPopover(false);
+      }
+    };
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowStatusPopover(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showStatusPopover]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) {
+      return;
+    }
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileNavOpen(false);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobileNavOpen]);
+
   const handleResetDemo = async () => {
     setResettingDemo(true);
     setDemoResetNotice(null);
@@ -164,15 +206,15 @@ export function App() {
       const res = await client.resetDemoSandbox();
       setDemoResetNotice({
         type: "success",
-        text: `Sandbox reset: ${res.pinnedTools} demo tools re-pinned & default policy restored.`,
+        text: `Reset complete: ${res.pinnedTools} tools re-pinned & default policy restored.`,
       });
     } catch (err) {
       setDemoResetNotice({
         type: "error",
         text:
           err instanceof Error
-            ? `Reset failed (${err.message}). If the edge state store is unavailable, retry shortly.`
-            : "Failed to reset demo sandbox.",
+            ? `Reset failed (${err.message}).`
+            : "Failed to reset sandbox.",
       });
     } finally {
       setResettingDemo(false);
@@ -189,16 +231,21 @@ export function App() {
     writeSessionValue(SESSION_TOKEN_KEY, nextToken);
   };
 
+  const handleSelectTab = (tabId: CommandCenterTab["id"]) => {
+    setActiveTab(tabId);
+    setMobileNavOpen(false);
+  };
+
   const handleTabKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
     currentIndex: number,
   ) => {
-    const total = COMMAND_CENTER_TABS.length;
+    const total = SIDEBAR_TABS.length;
     let nextIndex: number | null = null;
 
-    if (event.key === "ArrowRight") {
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
       nextIndex = (currentIndex + 1) % total;
-    } else if (event.key === "ArrowLeft") {
+    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
       nextIndex = (currentIndex - 1 + total) % total;
     } else if (event.key === "Home") {
       nextIndex = 0;
@@ -208,7 +255,7 @@ export function App() {
 
     if (nextIndex !== null) {
       event.preventDefault();
-      const nextTab = COMMAND_CENTER_TABS[nextIndex];
+      const nextTab = SIDEBAR_TABS[nextIndex];
       if (nextTab) {
         setActiveTab(nextTab.id);
         tabRefs.current[nextTab.id]?.focus();
@@ -217,11 +264,157 @@ export function App() {
   };
 
   const currentTab =
-    COMMAND_CENTER_TABS.find((tab) => tab.id === activeTab) ??
-    COMMAND_CENTER_TABS[0];
+    SIDEBAR_TABS.find((tab) => tab.id === activeTab) ?? SIDEBAR_TABS[0];
+
+  const protocolVersion = health?.protocol ?? SUPPORTED_MCP_PROTOCOLS[0];
+  const sessionLabel =
+    health?.demoMode && (demoAutoConnected || client.hasAdminToken())
+      ? "Scoped Demo Session Active"
+      : client.hasAdminToken()
+        ? "Admin Token Configured"
+        : "Unauthenticated";
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col bg-slate-900/95">
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-800/90 px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <img
+            src="/logo.png"
+            alt="SluiceWall logo"
+            className="h-7 w-7 shrink-0 object-contain"
+          />
+          <span className="truncate text-sm font-semibold tracking-tight text-white">
+            SluiceWall
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen(false)}
+          aria-label="Close navigation menu"
+          className="rounded-md p-1 text-slate-400 transition hover:bg-slate-800 hover:text-white lg:hidden"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      <nav
+        aria-label="Command Center Navigation"
+        className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
+      >
+        <div
+          role="tablist"
+          aria-label="Command Center Views"
+          aria-orientation="vertical"
+          className="space-y-1"
+        >
+          {SIDEBAR_TABS.map((tab, index) => {
+            const isSelected = tab.id === activeTab;
+            const Icon = TAB_ICONS[tab.id];
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[tab.id] = el;
+                }}
+                id={`tab-${tab.id}`}
+                role="tab"
+                type="button"
+                aria-selected={isSelected}
+                aria-controls={`panel-${tab.id}`}
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => handleSelectTab(tab.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+                className={`flex w-full items-center gap-2.5 rounded-md border px-3 py-2 text-left text-xs font-medium transition ${
+                  isSelected
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 shadow-sm shadow-emerald-950/40"
+                    : "border-transparent text-slate-300 hover:border-slate-800 hover:bg-slate-800/70 hover:text-white"
+                }`}
+              >
+                <Icon
+                  className={`h-4 w-4 shrink-0 ${
+                    isSelected ? "text-emerald-400" : "text-slate-400"
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <div className="shrink-0 border-t border-slate-800/90 px-3 py-3">
+        <button
+          type="button"
+          aria-expanded={pipelineExpanded}
+          onClick={() => setPipelineExpanded((prev) => !prev)}
+          className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition hover:bg-slate-800/70 hover:text-slate-200"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Layers className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+            Edge Pipeline
+          </span>
+          {pipelineExpanded ? (
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+        </button>
+
+        {pipelineExpanded ? (
+          <ol
+            aria-label="Edge inspection pipeline stages"
+            className="mt-2 space-y-1 px-1"
+          >
+            {PIPELINE_STAGES.map((stage) => (
+              <li
+                key={stage.step}
+                className="flex items-center gap-2 rounded border border-slate-800/80 bg-slate-950/60 px-2 py-1 font-mono text-[11px] text-slate-300"
+              >
+                <span className="w-3 shrink-0 text-center font-semibold text-emerald-400">
+                  {stage.step}
+                </span>
+                <span className="truncate">{stage.label}</span>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 px-1 pt-2.5 text-[11px] text-slate-400">
+          <a
+            href={`${GITHUB_REPO_URL}/blob/main/docs/SECURITY.md`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 transition hover:text-emerald-300"
+          >
+            <span>Security</span>
+            <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+          </a>
+          <a
+            href={`${GITHUB_REPO_URL}/blob/main/docs/TRADEOFFS.md`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 transition hover:text-emerald-300"
+          >
+            <span>Docs</span>
+            <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+          </a>
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-medium text-slate-300 transition hover:text-emerald-300"
+          >
+            <span>GitHub</span>
+            <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+          </a>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
+    <div className="flex min-h-screen overflow-x-hidden bg-slate-950 text-slate-100">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-emerald-500 focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-slate-950"
@@ -229,174 +422,238 @@ export function App() {
         Skip to main content
       </a>
 
-      <header className="border-b border-slate-800/90 bg-slate-900/80 backdrop-blur-sm">
-        <div className="mx-auto max-w-6xl space-y-3.5 px-4 py-4 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 shadow-sm shadow-emerald-950/60">
-                <Shield className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
-                    SluiceWall Command Center
-                  </h1>
-                  <span className="rounded border border-slate-700/80 bg-slate-800/80 px-1.5 py-0.5 font-mono text-[11px] font-medium text-emerald-300">
-                    MCP {health?.protocol ?? SUPPORTED_MCP_PROTOCOLS[0]}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-400">
-                  Deterministic Edge MCP Agent Firewall &amp; Human-in-the-Loop
-                  Audit Console
-                </p>
-              </div>
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden w-60 shrink-0 border-r border-slate-800/90 lg:sticky lg:top-0 lg:block lg:h-screen">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Drawer Overlay */}
+      {mobileNavOpen ? (
+        <div
+          className="fixed inset-0 z-40 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
+          <div
+            className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <aside className="relative z-50 w-60 max-w-[80vw] shrink-0 border-r border-slate-800 shadow-2xl">
+            {sidebarContent}
+          </aside>
+        </div>
+      ) : null}
+
+      {/* Fluid Full-Width Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-800/90 bg-slate-950/90 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation menu"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-800 bg-slate-900 text-slate-300 transition hover:bg-slate-800 hover:text-white lg:hidden"
+            >
+              <Menu className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <div className="flex min-w-0 items-center gap-2 lg:hidden">
+              <img
+                src="/logo.png"
+                alt="SluiceWall logo"
+                className="h-6 w-6 shrink-0 object-contain"
+              />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {checkingHealth && !health ? (
-                <span
-                  role="status"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 font-mono text-xs text-slate-300"
-                >
-                  <Activity
-                    className="h-3.5 w-3.5 animate-pulse motion-reduce:animate-none"
-                    aria-hidden="true"
-                  />
-                  Connecting to edge…
-                </span>
-              ) : health ? (
-                <span
-                  role="status"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 font-mono text-xs text-emerald-300"
-                >
-                  <span
-                    className="h-2 w-2 rounded-full bg-emerald-400"
-                    aria-hidden="true"
-                  />
-                  /health OK · v{health.version}
-                </span>
-              ) : (
-                <span
-                  role="status"
-                  title={healthError ?? "Proxy offline"}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 py-1 font-mono text-xs text-rose-200"
-                >
-                  <span
-                    className="h-2 w-2 rounded-full bg-rose-400"
-                    aria-hidden="true"
-                  />
-                  /health Offline
-                </span>
-              )}
-
-              <button
-                type="button"
-                disabled={checkingHealth}
-                onClick={() => void checkHealth()}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/90 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 disabled:opacity-50"
-              >
-                <RefreshCw
-                  aria-hidden="true"
-                  className={`h-3.5 w-3.5 ${checkingHealth ? "animate-spin motion-reduce:animate-none" : ""}`}
-                />
-                Ping
-              </button>
-
-              {health?.demoMode ? (
-                <button
-                  type="button"
-                  aria-expanded={showSettings}
-                  aria-controls="connection-settings-panel"
-                  onClick={() => setShowSettings((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/90 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
-                >
-                  <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  {showSettings ? "Hide Settings" : "Connection"}
-                </button>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-semibold tracking-tight text-white sm:text-base">
+                {currentTab?.label ?? "SluiceWall"}
+              </h1>
+              {currentTab?.summary ? (
+                <p className="hidden truncate text-xs text-slate-400 md:block">
+                  {currentTab.summary}
+                </p>
               ) : null}
             </div>
           </div>
 
-          {health?.demoMode ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-950/25 px-4 py-3">
-              <div className="min-w-0 space-y-2">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-300">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Live Interactive Sandbox</span>
-                  {demoAutoConnected || client.hasAdminToken() ? (
-                    <span className="rounded border border-emerald-500/30 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[11px] font-medium text-emerald-200">
-                      Scoped Demo Session Active
-                    </span>
-                  ) : null}
-                </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              aria-expanded={showSettings}
+              aria-controls="connection-settings-panel"
+              onClick={() => setShowSettings((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${
+                showSettings
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                  : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white"
+              }`}
+            >
+              <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Connection</span>
+            </button>
 
-                <div
-                  aria-label="60-second walkthrough steps"
-                  className="flex flex-wrap items-center gap-1.5 text-xs"
-                >
-                  {DEMO_WALKTHROUGH_STEPS.map((item, index) => {
-                    const isCurrent = activeTab === item.tabId;
-                    return (
-                      <div key={item.step} className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab(item.tabId)}
-                          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-left text-xs transition ${
-                            isCurrent
-                              ? "border-emerald-400/60 bg-emerald-500/20 font-semibold text-white"
-                              : "border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-emerald-500/40 hover:text-white"
-                          }`}
-                        >
-                          <span className="font-mono text-[11px] text-emerald-300">
-                            {item.step}.
-                          </span>
-                          <span>{item.label}</span>
-                        </button>
-                        {index < DEMO_WALKTHROUGH_STEPS.length - 1 ? (
-                          <ArrowRight
-                            className="hidden h-3 w-3 text-slate-500 sm:inline"
-                            aria-hidden="true"
-                          />
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {demoResetNotice ? (
-                  <p
-                    role={demoResetNotice.type === "error" ? "alert" : "status"}
-                    className={`font-mono text-[11px] ${
-                      demoResetNotice.type === "error"
-                        ? "text-rose-300"
-                        : "text-emerald-300"
-                    }`}
-                  >
-                    {demoResetNotice.text}
-                  </p>
-                ) : null}
-              </div>
-
+            <div ref={statusPopoverRef} className="relative">
               <button
                 type="button"
-                disabled={resettingDemo || !client.hasAdminToken()}
-                onClick={() => void handleResetDemo()}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-100 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                aria-expanded={showStatusPopover}
+                aria-haspopup="dialog"
+                onClick={() => setShowStatusPopover((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs transition ${
+                  checkingHealth && !health
+                    ? "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                    : health
+                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15"
+                      : "border-rose-500/40 bg-rose-500/10 text-rose-200 hover:bg-rose-500/15"
+                }`}
               >
-                <RotateCcw
+                {checkingHealth && !health ? (
+                  <>
+                    <Activity
+                      className="h-3 w-3 animate-pulse motion-reduce:animate-none"
+                      aria-hidden="true"
+                    />
+                    <span>Connecting…</span>
+                  </>
+                ) : health ? (
+                  <>
+                    <span
+                      className="h-2 w-2 rounded-full bg-emerald-400"
+                      aria-hidden="true"
+                    />
+                    <span>/health OK</span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className="h-2 w-2 rounded-full bg-rose-400"
+                      aria-hidden="true"
+                    />
+                    <span>/health Offline</span>
+                  </>
+                )}
+                <ChevronDown
+                  className="h-3 w-3 opacity-75"
                   aria-hidden="true"
-                  className={`h-3.5 w-3.5 ${resettingDemo ? "animate-spin motion-reduce:animate-none" : ""}`}
                 />
-                {resettingDemo ? "Resetting..." : "Reset Demo Sandbox"}
               </button>
-            </div>
-          ) : null}
 
-          {!health?.demoMode || showSettings ? (
-            <div
-              id="connection-settings-panel"
-              className="grid gap-3 rounded-lg border border-slate-800 bg-slate-950/80 p-3.5 sm:grid-cols-2"
-            >
+              {showStatusPopover ? (
+                <div
+                  role="dialog"
+                  aria-label="Edge proxy runtime status"
+                  className="absolute right-0 mt-2 w-72 rounded-lg border border-slate-700/90 bg-slate-900 p-3.5 shadow-xl shadow-slate-950/80"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                    <span className="text-xs font-semibold text-white">
+                      Runtime Status
+                    </span>
+                    <span
+                      className={`font-mono text-[11px] font-medium ${
+                        health ? "text-emerald-300" : "text-rose-300"
+                      }`}
+                    >
+                      {health ? "HEALTHY" : "OFFLINE"}
+                    </span>
+                  </div>
+
+                  <dl className="mt-2.5 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-slate-400">Protocol</dt>
+                      <dd className="font-mono text-slate-200">
+                        MCP {protocolVersion}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-slate-400">Version</dt>
+                      <dd className="font-mono text-slate-200">
+                        v{health?.version ?? "1.0.0"}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-slate-400">Session</dt>
+                      <dd
+                        className={`truncate font-mono text-[11px] ${
+                          client.hasAdminToken()
+                            ? "text-emerald-300"
+                            : "text-slate-400"
+                        }`}
+                      >
+                        {sessionLabel}
+                      </dd>
+                    </div>
+                    {healthError ? (
+                      <div className="rounded border border-rose-500/35 bg-rose-950/35 px-2.5 py-1.5 font-mono text-[11px] text-rose-200">
+                        {healthError}
+                      </div>
+                    ) : null}
+                  </dl>
+
+                  {demoResetNotice ? (
+                    <p
+                      role={
+                        demoResetNotice.type === "error" ? "alert" : "status"
+                      }
+                      className={`mt-2.5 rounded border px-2.5 py-1.5 font-mono text-[11px] ${
+                        demoResetNotice.type === "error"
+                          ? "border-rose-500/35 bg-rose-950/35 text-rose-200"
+                          : "border-emerald-500/35 bg-emerald-950/35 text-emerald-300"
+                      }`}
+                    >
+                      {demoResetNotice.text}
+                    </p>
+                  ) : null}
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3">
+                    <button
+                      type="button"
+                      disabled={checkingHealth}
+                      onClick={() => void checkHealth()}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        aria-hidden="true"
+                        className={`h-3.5 w-3.5 ${
+                          checkingHealth
+                            ? "animate-spin motion-reduce:animate-none"
+                            : ""
+                        }`}
+                      />
+                      Ping
+                    </button>
+
+                    {health?.demoMode ? (
+                      <button
+                        type="button"
+                        disabled={resettingDemo || !client.hasAdminToken()}
+                        onClick={() => void handleResetDemo()}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 disabled:opacity-50"
+                      >
+                        <RotateCcw
+                          aria-hidden="true"
+                          className={`h-3.5 w-3.5 ${
+                            resettingDemo
+                              ? "animate-spin motion-reduce:animate-none"
+                              : ""
+                          }`}
+                        />
+                        {resettingDemo ? "Resetting…" : "Reset State"}
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </header>
+
+        {showSettings ? (
+          <div
+            id="connection-settings-panel"
+            className="border-b border-slate-800 bg-slate-900/70 px-4 py-3.5 sm:px-6 lg:px-8"
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="proxy-base-url"
@@ -410,7 +667,7 @@ export function App() {
                   value={baseUrl}
                   onChange={(e) => handleBaseUrlChange(e.target.value)}
                   placeholder={DEFAULT_PROXY_URL}
-                  className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-400 focus:border-emerald-400"
+                  className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-400 focus:border-emerald-400"
                 />
               </div>
 
@@ -429,13 +686,13 @@ export function App() {
                     onChange={(e) => handleAdminTokenChange(e.target.value)}
                     placeholder="ADMIN_API_TOKEN for /api/*"
                     autoComplete="off"
-                    className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-400 focus:border-emerald-400"
+                    className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-400 focus:border-emerald-400"
                   />
                   <button
                     type="button"
                     onClick={() => setShowToken((prev) => !prev)}
                     aria-label={showToken ? "Hide token" : "Show token"}
-                    className="rounded-md border border-slate-700 bg-slate-900 p-2 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                    className="rounded-md border border-slate-700 bg-slate-950 p-2 text-slate-300 transition hover:bg-slate-800 hover:text-white"
                   >
                     {showToken ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -446,155 +703,51 @@ export function App() {
                 </div>
               </div>
             </div>
-          ) : null}
-
-          <div
-            aria-label="Edge inspection pipeline stages"
-            className="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px]"
-          >
-            <span className="shrink-0 font-mono font-semibold uppercase tracking-wider text-slate-400">
-              Edge Pipeline:
-            </span>
-            {PIPELINE_STAGES.map((stage, idx) => (
-              <div key={stage.step} className="inline-flex shrink-0 items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-950/80 px-2 py-0.5 font-mono text-slate-300">
-                  <span className="text-emerald-400">{stage.step}</span>
-                  <span>{stage.label}</span>
-                </span>
-                {idx < PIPELINE_STAGES.length - 1 ? (
-                  <span className="text-slate-600" aria-hidden="true">
-                    →
-                  </span>
-                ) : null}
-              </div>
-            ))}
           </div>
-        </div>
-      </header>
-
-      <main
-        id="main-content"
-        className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-6 sm:px-6"
-      >
-        <div
-          role="tablist"
-          aria-label="Command Center Views"
-          className="flex flex-wrap gap-2 border-b border-slate-800 pb-4"
-        >
-          {COMMAND_CENTER_TABS.map((tab, index) => {
-            const isSelected = tab.id === activeTab;
-            const Icon = TAB_ICONS[tab.id];
-            return (
-              <button
-                key={tab.id}
-                ref={(el) => {
-                  tabRefs.current[tab.id] = el;
-                }}
-                id={`tab-${tab.id}`}
-                role="tab"
-                type="button"
-                aria-selected={isSelected}
-                aria-controls={`panel-${tab.id}`}
-                tabIndex={isSelected ? 0 : -1}
-                onClick={() => setActiveTab(tab.id)}
-                onKeyDown={(event) => handleTabKeyDown(event, index)}
-                className={`inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-sm font-medium transition ${
-                  isSelected
-                    ? "border-emerald-400 bg-emerald-500 text-slate-950 shadow-sm shadow-emerald-950/60"
-                    : "border-slate-800 bg-slate-900/90 text-slate-200 hover:border-slate-700 hover:bg-slate-800"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {currentTab ? (
-          <section
-            id={`panel-${currentTab.id}`}
-            role="tabpanel"
-            aria-labelledby={`tab-${currentTab.id}`}
-            className="space-y-4"
-          >
-            <p className="text-xs leading-relaxed text-slate-400">
-              {currentTab.summary}
-            </p>
-
-            {activeTab === "hitl-queue" ? (
-              <HitlQueueView
-                client={client}
-                initializingSession={initializingSession}
-              />
-            ) : null}
-            {activeTab === "attack-sim" ? (
-              <AttackSimulatorView client={client} />
-            ) : null}
-            {activeTab === "pinned-tools" ? (
-              <PinnedToolsView
-                client={client}
-                initializingSession={initializingSession}
-              />
-            ) : null}
-            {activeTab === "policy-editor" ? (
-              <PolicyEditorView
-                client={client}
-                initializingSession={initializingSession}
-              />
-            ) : null}
-            {activeTab === "audit-ledger" ? (
-              <AuditLedgerView
-                client={client}
-                initializingSession={initializingSession}
-              />
-            ) : null}
-          </section>
         ) : null}
-      </main>
 
-      <footer className="mt-8 border-t border-slate-800/80 bg-slate-900/40">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-slate-400 sm:px-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-slate-200">SluiceWall</span>
-            <span aria-hidden="true">·</span>
-            <span>MIT License</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono text-slate-300">
-              MCP {health?.protocol ?? SUPPORTED_MCP_PROTOCOLS[0]}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <a
-              href={`${GITHUB_REPO_URL}/blob/main/docs/SECURITY.md`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-slate-300 transition hover:text-emerald-300"
+        <main
+          id="main-content"
+          className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8"
+        >
+          {currentTab ? (
+            <section
+              id={`panel-${currentTab.id}`}
+              role="tabpanel"
+              aria-labelledby={`tab-${currentTab.id}`}
+              className="space-y-4"
             >
-              <span>Security Model</span>
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
-            <a
-              href={`${GITHUB_REPO_URL}/blob/main/docs/TRADEOFFS.md`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-slate-300 transition hover:text-emerald-300"
-            >
-              <span>Architecture</span>
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
-            <a
-              href={GITHUB_REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-emerald-300 transition hover:text-emerald-200"
-            >
-              <span>GitHub Source</span>
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
-          </div>
-        </div>
-      </footer>
+              {activeTab === "hitl-queue" ? (
+                <HitlQueueView
+                  client={client}
+                  initializingSession={initializingSession}
+                />
+              ) : null}
+              {activeTab === "attack-sim" ? (
+                <AttackSimulatorView client={client} />
+              ) : null}
+              {activeTab === "pinned-tools" ? (
+                <PinnedToolsView
+                  client={client}
+                  initializingSession={initializingSession}
+                />
+              ) : null}
+              {activeTab === "policy-editor" ? (
+                <PolicyEditorView
+                  client={client}
+                  initializingSession={initializingSession}
+                />
+              ) : null}
+              {activeTab === "audit-ledger" ? (
+                <AuditLedgerView
+                  client={client}
+                  initializingSession={initializingSession}
+                />
+              ) : null}
+            </section>
+          ) : null}
+        </main>
+      </div>
     </div>
   );
 }

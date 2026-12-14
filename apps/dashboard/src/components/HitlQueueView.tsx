@@ -254,7 +254,7 @@ export function HitlQueueView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/70 p-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-amber-500/30 bg-amber-500/10 text-amber-300">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-700 bg-slate-800/80 text-emerald-400">
             <ShieldAlert className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
@@ -276,10 +276,10 @@ export function HitlQueueView({
             type="button"
             disabled={triggeringHold || initializingSession}
             onClick={() => void handleTriggerDemoHold()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/20 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 disabled:opacity-50"
           >
-            <MailPlus className="h-3.5 w-3.5" aria-hidden="true" />
-            {triggeringHold ? "Triggering..." : "Trigger Demo Hold"}
+            <MailPlus className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+            {triggeringHold ? "Triggering..." : "Trigger Hold Probe"}
           </button>
 
           <button

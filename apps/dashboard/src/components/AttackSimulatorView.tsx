@@ -95,17 +95,17 @@ export function AttackSimulatorView({ client }: AttackSimulatorViewProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/70 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/70 px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-rose-500/30 bg-rose-500/10 text-rose-300">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-700 bg-slate-800/80 text-emerald-400">
             <ShieldAlert className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-white">
-              One-Click Attack Simulator Playground
+            <h2 className="text-sm font-semibold text-white sm:text-base">
+              Deterministic Attack Probes (RT-01..RT-05)
             </h2>
             <p className="text-xs leading-relaxed text-slate-400">
-              Fires deterministic RT-01 through RT-05 probes against{" "}
+              Fires adversarial MCP probes against{" "}
               <code className="font-mono text-emerald-300">POST /mcp/demo</code>.
               RT-02 and RT-05 use the active session token.
             </p>
