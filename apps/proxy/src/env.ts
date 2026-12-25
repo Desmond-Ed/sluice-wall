@@ -5,6 +5,11 @@ export interface ProxyEnv {
   UPSTASH_REDIS_REST_TOKEN: string;
   NEON_DATABASE_URL: string;
 
+  // Optional Cloudflare SQLite Durable Object state store
+  SLUICE_STATE_DO?: DurableObjectNamespace<
+    import("./hitl/do-store.js").SluiceStateDO
+  >;
+
   // Vars (wrangler.toml [vars])
   ENVIRONMENT: "development" | "production";
   ALLOWED_ORIGINS: string;

@@ -12,6 +12,10 @@ export type {
   UpstreamHandler,
 } from "./runtime.js";
 export {
+  DurableObjectKvAdapter,
+  SluiceStateDO,
+} from "./hitl/do-store.js";
+export {
   HitlAndPinStore,
   HitlTicketError,
   MemoryKvAdapter,

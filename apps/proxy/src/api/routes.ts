@@ -345,7 +345,12 @@ export function registerApiRoutes(
         ? runtime.demoServer.getTools().find((t) => t.name === toolName)
         : undefined;
 
-    const tool = await store.repinTool(slug, toolName, latestTool);
+    let tool;
+    try {
+      tool = await store.repinTool(slug, toolName, latestTool);
+    } catch {
+      return c.json({ error: "Tool pin store unavailable (fail-closed)" }, 503);
+    }
     if (!tool) {
       return c.json({ error: `Tool pin "${slug}/${toolName}" not found` }, 404);
     }
@@ -473,7 +478,16 @@ export function registerApiRoutes(
       }
     }
 
+    const env = mergeProxyEnv(c.env, runtime.envOverrides);
+    const store = runtime.resolveStore(env);
+    if (enabled === undefined) {
+      const persisted = await store.getDemoRugPull();
+      if (persisted !== null) {
+        runtime.demoServer.toggleRugPull(persisted);
+      }
+    }
     const rugPullEnabled = runtime.demoServer.toggleRugPull(enabled);
+    await store.setDemoRugPull(rugPullEnabled);
     return c.json({ rugPullEnabled });
   });
 
@@ -485,6 +499,7 @@ export function registerApiRoutes(
 
     const store = runtime.resolveStore(env);
     runtime.demoServer.toggleRugPull(false);
+    await store.setDemoRugPull(false);
     await store.setActivePolicy(DEFAULT_DEMO_POLICY_BUNDLE);
 
     for (const tool of runtime.demoServer.getTools()) {

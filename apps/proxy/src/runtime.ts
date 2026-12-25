@@ -5,6 +5,7 @@ import type { AuditStore } from "./audit/store.js";
 import { DemoMcpServer } from "./demo/mock-mcp.js";
 import type { JsonRpcResponsePayload } from "./demo/mock-mcp.js";
 import type { ProxyEnv } from "./env.js";
+import { DurableObjectKvAdapter } from "./hitl/do-store.js";
 import {
   HitlAndPinStore,
   MemoryKvAdapter,
@@ -78,6 +79,7 @@ export function createRuntimeState(
 
   const upstashStoreCache = new Map<string, HitlAndPinStore>();
   const neonStoreCache = new Map<string, AuditStore>();
+  let doStoreCache: HitlAndPinStore | null = null;
 
   return {
     store: defaultStore,
@@ -98,6 +100,14 @@ export function createRuntimeState(
           upstashStoreCache.set(cacheKey, cached);
         }
         return cached;
+      }
+      if (env.SLUICE_STATE_DO) {
+        if (!doStoreCache) {
+          doStoreCache = new HitlAndPinStore(
+            new DurableObjectKvAdapter(env.SLUICE_STATE_DO),
+          );
+        }
+        return doStoreCache;
       }
       return defaultStore;
     },
@@ -122,6 +132,17 @@ export function createRuntimeState(
       env: ProxyEnv,
     ): Promise<JsonRpcResponsePayload | null> {
       if (slug === "demo" && env.ENABLE_DEMO_UPSTREAM === "true") {
+        if (
+          !hasExplicitStore &&
+          (env.SLUICE_STATE_DO ||
+            (env.UPSTASH_REDIS_REST_URL?.trim() &&
+              env.UPSTASH_REDIS_REST_TOKEN?.trim()))
+        ) {
+          const persisted = await this.resolveStore(env).getDemoRugPull();
+          if (persisted !== null) {
+            demoServer.toggleRugPull(persisted);
+          }
+        }
         return demoServer.handleJsonRpc(rpc);
       }
 

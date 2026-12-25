@@ -218,6 +218,7 @@ export class UpstashRestKvAdapter implements KvAdapter {
 const INDEX_HOLDS_KEY = "sw:index:holds";
 const INDEX_TOOLPINS_KEY = "sw:index:toolpins";
 const ACTIVE_POLICY_KEY = "sw:policy:active";
+const DEMO_RUGPULL_KEY = "sw:demo:rugpull";
 
 export type HitlTicketErrorCode = "NOT_FOUND" | "CONFLICT";
 
@@ -576,5 +577,24 @@ export class HitlAndPinStore {
 
   async setActivePolicy(bundle: PolicyBundle): Promise<void> {
     await this.kv.set(ACTIVE_POLICY_KEY, JSON.stringify(bundle));
+  }
+
+  async getDemoRugPull(): Promise<boolean | null> {
+    try {
+      const val = await this.kv.get(DEMO_RUGPULL_KEY);
+      if (val === "true") return true;
+      if (val === "false") return false;
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async setDemoRugPull(enabled: boolean): Promise<void> {
+    try {
+      await this.kv.set(DEMO_RUGPULL_KEY, enabled ? "true" : "false", 3600);
+    } catch {
+      // Non-fatal in minimal mock tests
+    }
   }
 }

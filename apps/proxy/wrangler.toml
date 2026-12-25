@@ -44,3 +44,10 @@ ALLOWED_ORIGINS = "https://sluicewall-proxy.sluicewall.workers.dev"
 DEFAULT_HOLD_TTL_SECONDS = "300"
 ENABLE_DEMO_UPSTREAM = "true"
 DEMO_PUBLIC_ACCESS = "true"
+
+[env.production.durable_objects]
+bindings = [{ name = "SLUICE_STATE_DO", class_name = "SluiceStateDO" }]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SluiceStateDO"]
